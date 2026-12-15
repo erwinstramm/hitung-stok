@@ -1,17 +1,23 @@
 import 'dart:typed_data';
 
-/// Titik sambung model vision cloud.
-///
-/// Dipanggil hanya setelah router memutuskan satu frame kunci perlu model.
-/// Klien yang nanti dihubungkan mengirim satu gambar (sisi panjang 768 px)
-/// dan membaca JSON jumlah yang terlihat. Tanpa konfigurasi, tidak ada panggilan.
+class CloudCountResult {
+  const CloudCountResult({this.visible, this.error});
+
+  final int? visible;
+  final String? error;
+
+  bool get ok => visible != null && error == null;
+}
+
+/// Dipanggil setelah satu frame dikunci, bukan untuk setiap frame live.
 abstract class CloudCountClient {
   bool get isConfigured;
 
-  Future<int?> countVisible({
+  Future<CloudCountResult> countVisible({
     required Uint8List jpegBytes,
     required String skuName,
     required String shapeLabel,
+    required bool pile,
   });
 }
 
@@ -22,11 +28,12 @@ class UnconfiguredCloudCountClient implements CloudCountClient {
   bool get isConfigured => false;
 
   @override
-  Future<int?> countVisible({
+  Future<CloudCountResult> countVisible({
     required Uint8List jpegBytes,
     required String skuName,
     required String shapeLabel,
+    required bool pile,
   }) async {
-    return null;
+    return const CloudCountResult();
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'goods_screen.dart';
 import 'history_screen.dart';
 import 'home_screen.dart';
+import 'router_settings_screen.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -19,7 +20,22 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_index])),
+      appBar: AppBar(
+        title: Text(_titles[_index]),
+        actions: [
+          IconButton(
+            tooltip: 'Sambungan 9router',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RouterSettingsScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.key_outlined),
+          ),
+        ],
+      ),
       body: IndexedStack(
         index: _index,
         children: const [

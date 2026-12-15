@@ -15,6 +15,7 @@ class PipelineResult {
     required this.modelCalls,
     required this.hashHex,
     required this.cloudConfigured,
+    this.modelError,
     this.cached,
   });
 
@@ -24,6 +25,7 @@ class PipelineResult {
   final int modelCalls;
   final String hashHex;
   final bool cloudConfigured;
+  final String? modelError;
   final CountSession? cached;
 
   bool get showBoxes {
@@ -54,6 +56,7 @@ class CountPipeline {
     required String locationId,
     Uint8List? jpegBytes,
     DateTime? now,
+    bool preferModel = false,
   }) async {
     final decision = decideRoute(
       local: local,
@@ -65,29 +68,51 @@ class CountPipeline {
       recent: recent,
       now: now,
     );
+    var path = decision.path;
     var visible = decision.cached?.visibleCount ?? local.count;
     var calls = 0;
-    if (decision.path == CountPath.model &&
-        cloud.isConfigured &&
-        jpegBytes != null) {
+    String? modelError;
+    final ask = shouldAskModel(
+      path: path,
+      preferModel: preferModel,
+      configured: cloud.isConfigured,
+      hasImage: jpegBytes != null,
+    );
+    if (ask && jpegBytes != null) {
       final counted = await cloud.countVisible(
         jpegBytes: jpegBytes,
         skuName: sku.name,
         shapeLabel: sku.shape.label,
+        pile: mode == CountMode.pile,
       );
-      if (counted != null) {
-        visible = counted;
+      if (counted.ok) {
+        visible = counted.visible!;
         calls = 1;
+        path = CountPath.model;
+      } else {
+        modelError = counted.error;
       }
     }
     return PipelineResult(
       local: local,
-      path: decision.path,
+      path: path,
       visibleCount: visible,
       modelCalls: calls,
       hashHex: hashHex,
       cloudConfigured: cloud.isConfigured,
+      modelError: modelError,
       cached: decision.cached,
     );
   }
+}
+
+bool shouldAskModel({
+  required CountPath path,
+  required bool preferModel,
+  required bool configured,
+  required bool hasImage,
+}) {
+  if (!configured || !hasImage || path == CountPath.cache) return false;
+  if (preferModel) return true;
+  return path == CountPath.model;
 }

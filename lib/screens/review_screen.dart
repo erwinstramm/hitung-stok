@@ -122,16 +122,33 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     Center(child: Text('Cuplikan video. Foto tidak disimpan.')),
               ),
             const SizedBox(height: 12),
-            Text(_message(result), style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 4),
-            Text(
-              result.modelCalls == 0 ? '0 panggilan' : '1 permintaan',
-              style: theme.textTheme.bodySmall,
+            Card(
+              color: _bannerColor(theme.colorScheme, result),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_message(result), style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      result.modelCalls == 0
+                          ? '0 panggilan ke 9router'
+                          : '1 permintaan ke 9router · gambar diperkecil',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                _Metric(value: '${result.visibleCount}', label: 'Terlihat'),
+                _Metric(value: '${result.local.count}', label: 'Lokal'),
+                _Metric(
+                  value: result.modelCalls > 0 ? '${result.visibleCount}' : '—',
+                  label: '9router',
+                ),
                 if (widget.mode == CountMode.pile) ...[
                   _Metric(value: '$_layers', label: 'Lapis'),
                   _Metric(value: '$_estimate', label: 'Perkiraan'),
@@ -256,19 +273,30 @@ class _Metric extends StatelessWidget {
   }
 }
 
+Color _bannerColor(ColorScheme scheme, PipelineResult result) {
+  if (result.modelError != null) return scheme.errorContainer;
+  if (result.modelCalls > 0) return scheme.primaryContainer;
+  if (result.path == CountPath.cache) return scheme.secondaryContainer;
+  return scheme.surfaceContainerHighest;
+}
+
 String _message(PipelineResult result) {
+  final failure = result.modelError;
+  if (failure != null) return failure;
+  if (result.modelCalls > 0) {
+    return '9router melihat ${result.visibleCount}. Perkiraan lokal ${result.local.count}. Koreksi bila perlu, lalu simpan.';
+  }
   if (result.local.count == 0 && result.path == CountPath.review) {
     return 'Tidak ada barang terdeteksi. Ulangi, atau isi jumlah secara manual.';
   }
   switch (result.path) {
     case CountPath.local:
-      return 'Lokal · yakin. Model tidak dipanggil.';
+      return 'Lokal cukup yakin, 9router tidak dipanggil. Koreksi bila angka terasa kurang.';
     case CountPath.review:
-      return 'Lokal · koreksi disarankan. Model tidak dipanggil.';
+      return 'Lokal kurang yakin. Koreksi jumlahnya, atau sambungkan 9router lalu ulangi.';
     case CountPath.cache:
-      return 'Hasil tersimpan dari hitungan 10 menit terakhir.';
+      return 'Foto ini mirip hitungan 10 menit terakhir. Angka lama dipakai lagi.';
     case CountPath.model:
-      if (result.modelCalls > 0) return 'Model · 1 permintaan.';
-      return 'Frame ini perlu model. Model cloud belum dihubungkan, isi jumlah secara manual.';
+      return 'Frame ini perlu 9router. Sambungkan lewat ikon kunci, atau isi jumlah di sini.';
   }
 }

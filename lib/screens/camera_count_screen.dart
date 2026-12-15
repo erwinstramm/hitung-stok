@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -11,9 +12,11 @@ import '../data/count_image_store.dart';
 import '../engine/cloud_count_client.dart';
 import '../engine/count_isolate.dart';
 import '../engine/count_pipeline.dart';
+import '../engine/nine_router_client.dart';
 import '../models/enums.dart';
 import '../models/sku.dart';
 import '../models/stock_location.dart';
+import '../state/router_controller.dart';
 import '../state/stock_controller.dart';
 import 'review_screen.dart';
 
@@ -162,7 +165,9 @@ class _CameraCountScreenState extends State<CameraCountScreen> {
     }
   }
 
-  Future<void> _lock() async {
+  Future<void> _lock() => _capture(stable: _stable);
+
+  Future<void> _capture({required bool stable}) async {
     final controller = _controller;
     if (controller == null || _locking) return;
     setState(() => _locking = true);
@@ -189,7 +194,7 @@ class _CameraCountScreenState extends State<CameraCountScreen> {
       if (!mounted) return;
       saved = await _openReview(
         frame: encoded.frame,
-        stable: _stable,
+        stable: stable,
         jpegBytes: bytes,
         imagePath: path,
         width: encoded.width,
@@ -270,23 +275,10 @@ class _CameraCountScreenState extends State<CameraCountScreen> {
       _recording = false;
       _videoEnds = null;
     });
-    if (samples.isEmpty) {
-      _snack('Cuplikan belum cukup. Tunggu angka muncul, lalu coba lagi.');
-      return;
-    }
-    samples.sort((a, b) => b.sharpness.compareTo(a.sharpness));
     final counts = samples.map((sample) => sample.count).toList();
     final stable = counts.length >= 3 &&
         counts.reduce(math.max) - counts.reduce(math.min) <= 1;
-    final saved = await _openReview(
-      frame: samples.first,
-      stable: stable,
-      jpegBytes: null,
-      imagePath: null,
-      width: 0,
-      height: 0,
-    );
-    if (saved && mounted) Navigator.of(context).pop();
+    await _capture(stable: stable);
   }
 
   Future<bool> _openReview({
@@ -298,18 +290,28 @@ class _CameraCountScreenState extends State<CameraCountScreen> {
     required int height,
   }) async {
     final stock = context.read<StockController>();
+    final settings = context.read<RouterController>().settings;
     final navigator = Navigator.of(context);
-    final result =
-        await const CountPipeline(UnconfiguredCloudCountClient()).run(
-      local: frame.toLocal(),
-      hashHex: frame.hashHex,
-      sku: widget.sku,
-      mode: widget.mode,
-      stable: stable,
-      recent: stock.sessions,
-      locationId: widget.location.id,
-      jpegBytes: jpegBytes,
-    );
+    final httpClient = http.Client();
+    final CloudCountClient cloud = settings.isConfigured
+        ? NineRouterClient(settings, httpClient: httpClient)
+        : const UnconfiguredCloudCountClient();
+    final PipelineResult result;
+    try {
+      result = await CountPipeline(cloud).run(
+        local: frame.toLocal(),
+        hashHex: frame.hashHex,
+        sku: widget.sku,
+        mode: widget.mode,
+        stable: stable,
+        recent: stock.sessions,
+        locationId: widget.location.id,
+        jpegBytes: jpegBytes,
+        preferModel: settings.preferModel,
+      );
+    } finally {
+      httpClient.close();
+    }
     if (!mounted) return false;
     final saved = await navigator.push<bool>(
       MaterialPageRoute(
@@ -357,6 +359,15 @@ class _CameraCountScreenState extends State<CameraCountScreen> {
       body: Column(
         children: [
           Expanded(child: _preview(confident)),
+          if (_locking)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Mengunci foto. Jika 9router tersambung, satu permintaan sedang dikirim.',
+                style: TextStyle(color: Colors.white70),
+                textAlign: TextAlign.center,
+              ),
+            ),
           SafeArea(
             top: false,
             child: Padding(
@@ -430,9 +441,9 @@ class _CameraCountScreenState extends State<CameraCountScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Text(
                 live == null
-                    ? '…'
-                    : '${live.count} · ${confident ? 'yakin' : 'ragu'}',
-                style: const TextStyle(color: Colors.white, fontSize: 20),
+                    ? 'Mencari barang…'
+                    : '${live.count} lokal · ${confident ? 'yakin' : 'perlu dicek'}',
+                style: const TextStyle(color: Colors.white, fontSize: 18),
               ),
             ),
           ),

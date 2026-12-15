@@ -45,6 +45,13 @@
 	<string>Kamera dipakai untuk menghitung barang di gudang.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Foto dari galeri dipakai sebagai sumber hitungan barang.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

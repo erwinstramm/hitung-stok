@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../format.dart';
 import '../models/enums.dart';
 import '../models/sku.dart';
+import '../state/router_controller.dart';
 import '../state/stock_controller.dart';
 import 'camera_count_screen.dart';
+import 'router_settings_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -18,24 +20,31 @@ class HomeScreen extends StatelessWidget {
     }
     final location = stock.activeLocation;
     final recent = stock.recentSessions;
+    final router = context.watch<RouterController>();
     final theme = Theme.of(context);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
+        _RouterBanner(router: router),
+        const SizedBox(height: 12),
+        Text('Lokasi hitung', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 4),
         DropdownButton<String>(
           value: location.id,
           isExpanded: true,
           items: [
             for (final item in stock.locations)
               DropdownMenuItem(
-                  value: item.id, child: Text('${item.name} · ${item.zone}')),
+                value: item.id,
+                child: Text('${item.name} · ${item.zone}'),
+              ),
           ],
           onChanged: (id) {
             if (id != null) stock.setActiveLocation(id);
           },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -56,14 +65,20 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 8),
+        Text(
+          'Arahkan kamera, kunci satu foto, lalu koreksi angka sebelum disimpan.',
+          style: theme.textTheme.bodySmall,
+        ),
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
-          child: FilledButton(
+          child: FilledButton.icon(
             key: const Key('count-button'),
             onPressed:
                 stock.skus.isEmpty ? null : () => _startCount(context, stock),
-            child: const Text('Hitung barang'),
+            icon: const Icon(Icons.photo_camera_outlined),
+            label: const Text('Hitung barang'),
           ),
         ),
         const SizedBox(height: 24),
@@ -106,6 +121,56 @@ Future<void> _startCount(BuildContext context, StockController stock) async {
       ),
     ),
   );
+}
+
+class _RouterBanner extends StatelessWidget {
+  const _RouterBanner({required this.router});
+
+  final RouterController router;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final settings = router.settings;
+    final connected = settings.isConfigured;
+    final title = router.loading
+        ? 'Memeriksa sambungan 9router'
+        : connected
+            ? '9router tersambung'
+            : '9router belum disambungkan';
+    final body = router.loading
+        ? 'Kunci API dibaca dari HP ini.'
+        : connected
+            ? '${settings.model} · ${settings.preferModel ? 'setiap foto' : 'hanya saat ragu'}'
+            : 'Hitungan lokal saja biasanya kurang akurat. Sambungkan 9router untuk menghitung dari foto.';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(body),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RouterSettingsScreen(),
+                    ),
+                  );
+                },
+                child: Text(connected ? 'Ubah sambungan' : 'Sambungkan'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _CountChoice {
@@ -152,8 +217,8 @@ class _SkuSheetState extends State<_SkuSheet> {
             const SizedBox(height: 8),
             Text(
               _mode == CountMode.scattered
-                  ? 'Barang terpisah dihitung satu per satu.'
-                  : 'Yang terlihat dikali jumlah lapis di layar tinjau.',
+                  ? 'Barang terpisah. Jika 9router tersambung, foto dikirim sekali lalu bisa dikoreksi.'
+                  : 'Yang terlihat di permukaan dikali jumlah lapis. Isi lapis di layar tinjau.',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),

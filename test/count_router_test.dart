@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:typed_data';
+
 import 'package:hitung_stok/engine/count_pipeline.dart';
 import 'package:hitung_stok/engine/cloud_count_client.dart';
 import 'package:hitung_stok/engine/count_router.dart';
@@ -134,4 +136,47 @@ void main() {
     expect(decision.path, CountPath.cache);
     expect(decision.cached?.correctedCount, 4);
   });
+
+  test('mode akurat memanggil model sekali meski lokal yakin', () async {
+    final image = squares();
+    final local = counter.count(image, bottle);
+    final cloud = _FakeCloud(11);
+    final result = await CountPipeline(cloud).run(
+      local: local,
+      hashHex: averageHashHex(image),
+      sku: bottle,
+      mode: CountMode.scattered,
+      stable: true,
+      recent: const [],
+      locationId: 'gudang-a',
+      jpegBytes: Uint8List.fromList([1, 2, 3]),
+      preferModel: true,
+      now: now,
+    );
+    expect(cloud.calls, 1);
+    expect(result.path, CountPath.model);
+    expect(result.visibleCount, 11);
+    expect(result.modelCalls, 1);
+  });
+}
+
+class _FakeCloud implements CloudCountClient {
+  _FakeCloud(this.value);
+
+  final int value;
+  int calls = 0;
+
+  @override
+  bool get isConfigured => true;
+
+  @override
+  Future<CloudCountResult> countVisible({
+    required Uint8List jpegBytes,
+    required String skuName,
+    required String shapeLabel,
+    required bool pile,
+  }) async {
+    calls++;
+    return CloudCountResult(visible: value);
+  }
 }

@@ -21,7 +21,7 @@ class GoodsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 88),
           children: [
             Text(
-              'Ambang keyakinan menentukan kapan hitungan lokal boleh disimpan tanpa model.',
+              'Bentuk dan ambang dipakai saat mode hemat. Jika sambungan diatur ke selalu tanya 9router, ambang hanya cadangan.',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),

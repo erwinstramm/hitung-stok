@@ -34,7 +34,18 @@ class HistoryScreen extends StatelessWidget {
         return ListTile(
           title: Text(session.skuName),
           subtitle: Text(
-            '${session.correctedCount} ${session.unit} · ${session.locationName} · ${session.path.label} · ${formatClock(session.createdAt)}',
+            '${session.locationName} · ${session.mode.label} · ${formatClock(session.createdAt)}',
+          ),
+          trailing: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${session.correctedCount}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(session.path.label),
+            ],
           ),
           onTap: () => _showDetail(context, session),
         );

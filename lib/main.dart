@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'data/router_settings_store.dart';
 import 'data/stock_repository.dart';
 import 'screens/shell_screen.dart';
+import 'state/router_controller.dart';
 import 'state/stock_controller.dart';
 import 'theme/app_theme.dart';
 
@@ -16,8 +18,15 @@ class HitungStokApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => StockController(PrefsStockRepository())..init(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => StockController(PrefsStockRepository())..init(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => RouterController(PrefsRouterSettingsStore())..init(),
+        ),
+      ],
       child: MaterialApp(
         title: 'Hitung Stok',
         debugShowCheckedModeBanner: false,
